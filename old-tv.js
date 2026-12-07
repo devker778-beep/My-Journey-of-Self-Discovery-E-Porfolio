@@ -20,24 +20,41 @@ let nextMessageAt = 0;
 let lastScreenUpdate = 0;
 let turnStartedAt = 0;
 let turnDirection = 1;
-const turnDuration = 900;
+let turnFadeStarted = false;
+const turnDuration = 1400;
+const fadeDelay = 180;
+const fadeDuration = 3000;
 const idleRotationDuration = 3600;
 
 function startTurn() {
+  if (turnStartedAt || turnFadeStarted) return;
   turnStartedAt = performance.now();
   turnDirection = Math.random() < 0.5 ? -1 : 1;
   status.textContent = "Turning the old television.";
+  window.setTimeout(() => {
+    turnFadeStarted = true;
+    widget.style.pointerEvents = "none";
+    if (widget.animate) {
+      const fade = widget.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: fadeDuration, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }
+      );
+      fade.addEventListener("finish", () => {
+        status.textContent = "Television faded away.";
+      });
+    } else {
+      widget.style.opacity = "0";
+      status.textContent = "Television faded away.";
+    }
+  }, turnDuration + fadeDelay);
 }
 
 function clickRotationOffset(time, angle) {
   if (!turnStartedAt) return 0;
   const progress = Math.min((time - turnStartedAt) / turnDuration, 1);
-  if (progress === 1) {
-    turnStartedAt = 0;
-    status.textContent = "Television ready. Click to turn again.";
-    return 0;
-  }
-  return Math.sin(progress * Math.PI) * turnDirection * angle;
+  if (progress === 1) return turnDirection * angle;
+  const eased = progress * progress * (3 - 2 * progress);
+  return turnDirection * angle * eased;
 }
 
 function idleRotation(time) {
@@ -138,7 +155,7 @@ function startScreenFallback() {
       canvas.height = height;
     }
     context.clearRect(0, 0, width, height);
-    canvas.style.transform = `rotateY(${idleRotation(time) + clickRotationOffset(time, 0.22)}rad)`;
+    canvas.style.transform = `rotateY(${idleRotation(time) + clickRotationOffset(time, Math.PI * 2)}rad)`;
     context.save();
     context.scale(width / 300, height / 260);
     context.shadowColor = "#59ff83";
@@ -274,7 +291,7 @@ async function initializeOldTelevision() {
         lastScreenUpdate = now;
       }
 
-      television.rotation.y = idleRotation(now) + clickRotationOffset(now, 0.22);
+      television.rotation.y = idleRotation(now) + clickRotationOffset(now, Math.PI * 2);
       television.position.y = window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? 0
         : Math.sin(now * 0.001) * 0.02;

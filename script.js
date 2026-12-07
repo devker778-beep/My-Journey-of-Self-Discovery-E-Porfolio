@@ -69,7 +69,7 @@ function finishSiteLoader() {
     window.clearInterval(loaderBitFlipTimer);
     siteLoader.classList.add("is-hidden");
     siteLoader.setAttribute("aria-hidden", "true");
-    portraitIntroFallbackTimer = window.setTimeout(startPortraitIntro, 1000);
+    startPortraitIntro();
   }, remainingTime);
 }
 
