@@ -654,27 +654,21 @@ body::before {
   mask-image: linear-gradient(to bottom, black, transparent 88%);
 }
 
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 19;
-  pointer-events: none;
-  backdrop-filter: blur(1.2px);
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, .25) 0, rgba(0, 0, 0, .18) 10%, transparent 18%),
-    linear-gradient(270deg, rgba(0, 0, 0, .25) 0, rgba(0, 0, 0, .18) 10%, transparent 18%);
-  box-shadow:
-    inset 12vw 0 40px rgba(0, 0, 0, .12),
-    inset -12vw 0 40px rgba(0, 0, 0, .12);
-}
-
 .binary-rain {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+}
+.binary-rain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, .25), transparent 18%),
+    linear-gradient(270deg, rgba(0, 0, 0, .25), transparent 18%);
 }
 .binary-rain span {
   position: absolute;
