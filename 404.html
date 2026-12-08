@@ -20,7 +20,11 @@
   </main>
   <script>
     const segments = decodeURIComponent(window.location.pathname).split("/").filter(Boolean);
-    const repositoryIndex = segments.indexOf("My-Journey-of-Self-Discovery");
+    const repositoryNames = [
+      "My-Journey-of-Self-Discovery",
+      "My-Journey-of-Self-Discovery-E-Porfolio"
+    ];
+    const repositoryIndex = segments.findIndex((segment) => repositoryNames.includes(segment));
     const baseSegments = repositoryIndex >= 0 ? segments.slice(0, repositoryIndex + 1) : [];
     const routeSegments = segments.slice(repositoryIndex >= 0 ? repositoryIndex + 1 : 0);
     const basePath = `/${baseSegments.join("/")}${baseSegments.length ? "/" : ""}`;
