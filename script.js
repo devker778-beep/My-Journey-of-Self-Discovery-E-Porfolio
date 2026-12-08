@@ -347,12 +347,22 @@ function playSound(audio, status = soundStatus) {
   });
 }
 
-function renderDimension(index, revealDuration = 2000) {
+function updateDimensionRoute(index, pushHistory = false) {
+  const url = new URL(window.location.href);
+  const route = `#dimension/${dimensionCards[index].id}`;
+  if (url.hash === route) return;
+
+  url.hash = route;
+  window.history[pushHistory ? "pushState" : "replaceState"](null, "", url);
+}
+
+function renderDimension(index, revealDuration = 2000, pushHistory = false) {
   const card = dimensionCards[index];
   const title = card.querySelector("h3").textContent;
   const reflection = card.querySelector(".reflection");
 
   activeDimensionIndex = index;
+  updateDimensionRoute(index, pushHistory);
   dimensionPage.classList.remove("is-revealing");
   dimensionPage.classList.toggle("dimension-page--philosophical", card.id === "philosophical");
   dimensionPage.classList.toggle("dimension-page--sociological", card.id === "sociological");
@@ -447,6 +457,11 @@ function closeDimensionPage() {
     aboutPage.hidden = true;
     dimensionPage.hidden = true;
     futurePage.hidden = true;
+    if (openPage === dimensionPage && window.location.hash.startsWith("#dimension/")) {
+      const returnUrl = new URL(window.location.href);
+      returnUrl.hash = "dimensions";
+      window.history.replaceState(null, "", returnUrl);
+    }
     document.body.classList.remove("dimension-page-open");
     if (returnFocus) returnFocus.focus({ preventScroll: true });
     returnFocus = null;
@@ -486,6 +501,7 @@ aboutPageQuoteAuthor.addEventListener("input", () => {
 function enterDimension(index, shouldAnimate, shouldPlayClick) {
   if (transitionInProgress || index < 0 || index >= dimensionCards.length) return;
   transitionInProgress = true;
+  const pushRoute = dimensionPage.hidden && shouldAnimate;
   if (shouldPlayClick) playSound(glitterSound);
   if (!dimensionPage.hidden) {
     const oldReflection = dimensionCards[activeDimensionIndex].querySelector(".reflection");
@@ -493,7 +509,7 @@ function enterDimension(index, shouldAnimate, shouldPlayClick) {
   }
 
   const showPage = () => {
-    renderDimension(index);
+    renderDimension(index, 2000, pushRoute);
     dimensionPageTitle.focus();
     if (shouldAnimate) {
       const sound = arrivalSounds[Math.floor(Math.random() * arrivalSounds.length)];
@@ -1043,4 +1059,25 @@ window.addEventListener("resize", () => {
   updateBadgeScrollFollow();
 });
 window.addEventListener("scroll", updateBadgeScrollFollow, { passive: true });
+
+function syncDimensionRoute() {
+  const route = window.location.hash.match(/^#dimension\/([a-z0-9-]+)$/i);
+  if (!route) {
+    if (!dimensionPage.hidden && !transitionInProgress) closeDimensionPage();
+    return;
+  }
+
+  const index = dimensionCards.findIndex((card) => card.id === route[1].toLowerCase());
+  if (index < 0) return;
+  returnFocus = null;
+
+  if (dimensionPage.hidden) {
+    enterDimension(index, false, false);
+  } else if (activeDimensionIndex !== index && !transitionInProgress) {
+    transitionDimension(index);
+  }
+}
+
+window.addEventListener("hashchange", syncDimensionRoute);
+syncDimensionRoute();
 

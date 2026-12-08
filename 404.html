@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050a07">
+  <title>Opening page | My Journey of Self-Discovery</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #050a07; color: #e5f8e9; }
+    body { min-height: 100vh; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; }
+    main { max-width: 34rem; }
+    p { color: #a4b9a8; line-height: 1.7; }
+    a { color: #59ff83; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Opening your page…</h1>
+    <p>If you are not redirected, <a href="/">return to the homepage</a>.</p>
+  </main>
+  <script>
+    const segments = decodeURIComponent(window.location.pathname).split("/").filter(Boolean);
+    const repositoryIndex = segments.indexOf("My-Journey-of-Self-Discovery");
+    const baseSegments = repositoryIndex >= 0 ? segments.slice(0, repositoryIndex + 1) : [];
+    const routeSegments = segments.slice(repositoryIndex >= 0 ? repositoryIndex + 1 : 0);
+    const basePath = `/${baseSegments.join("/")}${baseSegments.length ? "/" : ""}`;
+    const dimensionRoute = routeSegments.join("/").match(
+      /^dimension\/(philosophical|sociological|anthropological|psychological|physical|digital)\/?$/i
+    );
+    const destination = new URL(basePath, window.location.origin);
+    destination.hash = dimensionRoute
+      ? `dimension/${dimensionRoute[1].toLowerCase()}`
+      : window.location.hash.slice(1) || "home";
+    document.querySelector("a").href = `${destination.origin}${basePath}`;
+    window.location.replace(destination.href);
+  </script>
+</body>
+</html>
