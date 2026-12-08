@@ -187,7 +187,6 @@ navigation.querySelectorAll("a").forEach((link) => {
     if (link.hash === "#who-am-i") {
       event.preventDefault();
       returnFocus = link;
-      returnScrollY = window.scrollY;
       enterAboutPage();
     }
   });
@@ -205,6 +204,7 @@ document.addEventListener("click", (event) => {
 const dimensionCards = Array.from(document.querySelectorAll(".dimension"));
 const aboutSection = document.querySelector("#who-am-i");
 const aboutPage = document.querySelector("#about-page");
+const aboutPageBackdrop = aboutPage.querySelector(".about-page-backdrop");
 const aboutPageTitle = aboutPage.querySelector("#about-page-title");
 const aboutPageName = aboutPage.querySelector(".about-page-name");
 const aboutPageBio = aboutPage.querySelector(".about-page-bio");
@@ -220,7 +220,8 @@ const dimensionPageReflection = dimensionPage.querySelector(".dimension-page-ref
 const pageTransition = document.querySelector(".page-transition");
 const soundStatus = dimensionPage.querySelector(".sound-status");
 const transitionDuration = 800;
-const returnTransitionDuration = 500;
+const returnTransitionDuration = 2000;
+const dimensionSwitchPhaseDuration = returnTransitionDuration / 2;
 const glitterSound = new Audio("activate-glitter-1.mp3");
 const arrivalSounds = [
   new Audio("level-up-274134.mp3"),
@@ -238,7 +239,6 @@ let activeDimensionIndex = -1;
 let activeFutureIndex = -1;
 let transitionInProgress = false;
 let returnFocus = null;
-let returnScrollY = 0;
 let bitFlipTimer = null;
 
 function renderAboutPage() {
@@ -255,9 +255,11 @@ function renderAboutPage() {
   aboutPageIdentity.innerHTML = identity.innerHTML;
   aboutPageQuote.innerHTML = quote.innerHTML;
   aboutPageQuoteAuthor.innerHTML = quoteAuthor.innerHTML;
+  aboutPageBackdrop.classList.remove("is-revealing");
   aboutPage.hidden = false;
+  void aboutPageBackdrop.offsetWidth;
+  aboutPageBackdrop.classList.add("is-revealing");
   document.body.classList.add("dimension-page-open");
-  scrollImmediatelyTo(0);
 }
 
 function enterAboutPage() {
@@ -308,13 +310,6 @@ function randomizeTransitionBits(duration = transitionDuration) {
   });
 }
 
-function scrollImmediatelyTo(top) {
-  const previousScrollBehavior = document.documentElement.style.scrollBehavior;
-  document.documentElement.style.scrollBehavior = "auto";
-  window.scrollTo(0, top);
-  document.documentElement.style.scrollBehavior = previousScrollBehavior;
-}
-
 async function preparePageTransition() {
   document.body.classList.remove("dimension-page-open");
   document.body.classList.add("transition-background-blur");
@@ -352,12 +347,19 @@ function playSound(audio, status = soundStatus) {
   });
 }
 
-function renderDimension(index) {
+function renderDimension(index, revealDuration = 2000) {
   const card = dimensionCards[index];
   const title = card.querySelector("h3").textContent;
   const reflection = card.querySelector(".reflection");
 
   activeDimensionIndex = index;
+  dimensionPage.classList.remove("is-revealing");
+  dimensionPage.classList.toggle("dimension-page--philosophical", card.id === "philosophical");
+  dimensionPage.classList.toggle("dimension-page--sociological", card.id === "sociological");
+  dimensionPage.classList.toggle("dimension-page--anthropological", card.id === "anthropological");
+  dimensionPage.classList.toggle("dimension-page--psychological", card.id === "psychological");
+  dimensionPage.classList.toggle("dimension-page--physical", card.id === "physical");
+  dimensionPage.classList.toggle("dimension-page--digital", card.id === "digital");
   dimensionPageIndex.textContent = `${card.querySelector(".dimension-index").textContent} / 02.6`;
   dimensionPageTag.textContent = card.querySelector(".dimension-tag").textContent;
   dimensionPageTitle.textContent = title;
@@ -365,9 +367,11 @@ function renderDimension(index) {
   dimensionPageReflection.innerHTML = reflection.innerHTML;
   dimensionPageReflection.dataset.placeholder = reflection.dataset.placeholder;
   dimensionPageReflection.setAttribute("aria-label", `${title} reflection`);
+  dimensionPage.style.setProperty("--dimension-reveal-duration", `${revealDuration}ms`);
+  void dimensionPage.offsetWidth;
+  dimensionPage.classList.add("is-revealing");
   dimensionPage.hidden = false;
   document.body.classList.add("dimension-page-open");
-  scrollImmediatelyTo(0);
 }
 
 function renderFutureGoal(index) {
@@ -384,7 +388,6 @@ function renderFutureGoal(index) {
   futurePageReflection.setAttribute("aria-label", `${card.querySelector("h3").textContent} description`);
   futurePage.hidden = false;
   document.body.classList.add("dimension-page-open");
-  scrollImmediatelyTo(0);
 }
 
 function enterFutureGoal(index) {
@@ -418,27 +421,41 @@ function enterFutureGoal(index) {
   }
 }
 
+function fadePageToBlack(openPage, onCovered, duration = returnTransitionDuration) {
+  openPage.style.setProperty("--dimension-darken-duration", `${duration}ms`);
+  const preventScroll = (event) => event.preventDefault();
+  openPage.addEventListener("wheel", preventScroll, { passive: false });
+  openPage.addEventListener("touchmove", preventScroll, { passive: false });
+  openPage.classList.add("is-closing");
+  window.setTimeout(() => {
+    onCovered();
+    openPage.classList.remove("is-closing");
+    openPage.style.removeProperty("--dimension-darken-duration");
+    openPage.removeEventListener("wheel", preventScroll);
+    openPage.removeEventListener("touchmove", preventScroll);
+    transitionInProgress = false;
+  }, duration);
+}
+
 function closeDimensionPage() {
   if (transitionInProgress) return;
+  const openPage = [aboutPage, dimensionPage, futurePage].find((page) => !page.hidden);
+  if (!openPage) return;
+
   transitionInProgress = true;
-  startBinaryTransition({ impact: false, duration: returnTransitionDuration });
-  window.setTimeout(() => {
+  fadePageToBlack(openPage, () => {
     aboutPage.hidden = true;
     dimensionPage.hidden = true;
     futurePage.hidden = true;
     document.body.classList.remove("dimension-page-open");
-    scrollImmediatelyTo(returnScrollY);
     if (returnFocus) returnFocus.focus({ preventScroll: true });
     returnFocus = null;
-    stopBinaryTransition();
     document.body.classList.remove("dimension-transitioning");
-    transitionInProgress = false;
-  }, returnTransitionDuration);
+  });
 }
 
 aboutSection.querySelector(".about-entry").addEventListener("click", () => {
   returnFocus = aboutSection.querySelector(".about-open");
-  returnScrollY = window.scrollY;
   enterAboutPage();
 });
 
@@ -506,17 +523,32 @@ function enterDimension(index, shouldAnimate, shouldPlayClick) {
   }
 }
 
+function transitionDimension(index) {
+  if (transitionInProgress || index < 0 || index >= dimensionCards.length || dimensionPage.hidden) return;
+  transitionInProgress = true;
+  playSound(glitterSound);
+  if (activeDimensionIndex >= 0) {
+    const oldReflection = dimensionCards[activeDimensionIndex].querySelector(".reflection");
+    oldReflection.innerHTML = dimensionPageReflection.innerHTML;
+  }
+
+  fadePageToBlack(dimensionPage, () => {
+    renderDimension(index, dimensionSwitchPhaseDuration);
+    dimensionPageTitle.focus({ preventScroll: true });
+    const sound = arrivalSounds[Math.floor(Math.random() * arrivalSounds.length)];
+    playSound(sound);
+  }, dimensionSwitchPhaseDuration);
+}
+
 dimensionCards.forEach((card, index) => {
   const openButton = card.querySelector(".dimension-open");
   openButton.addEventListener("click", () => {
     returnFocus = openButton;
-    returnScrollY = window.scrollY;
     enterDimension(index, true, true);
   });
   card.addEventListener("click", (event) => {
     if (event.target.closest("[contenteditable='true'], button")) return;
     returnFocus = openButton;
-    returnScrollY = window.scrollY;
     enterDimension(index, true, true);
   });
 });
@@ -537,24 +569,22 @@ dimensionPageReflection.addEventListener("input", () => {
 
 dimensionPage.querySelector(".dimension-previous").addEventListener("click", () => {
   const nextIndex = (activeDimensionIndex + dimensionCards.length - 1) % dimensionCards.length;
-  enterDimension(nextIndex, true, true);
+  transitionDimension(nextIndex);
 });
 dimensionPage.querySelector(".dimension-next").addEventListener("click", () => {
   const nextIndex = (activeDimensionIndex + 1) % dimensionCards.length;
-  enterDimension(nextIndex, true, true);
+  transitionDimension(nextIndex);
 });
 
 futureCards.forEach((card, index) => {
   const openButton = card.querySelector(".vision-open");
   openButton.addEventListener("click", () => {
     returnFocus = openButton;
-    returnScrollY = window.scrollY;
     enterFutureGoal(index);
   });
   card.addEventListener("click", (event) => {
     if (event.target.closest("[contenteditable='true'], button")) return;
     returnFocus = openButton;
-    returnScrollY = window.scrollY;
     enterFutureGoal(index);
   });
 });

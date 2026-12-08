@@ -909,6 +909,123 @@ a:active, button:active, .vision-card:active, .dimension:active {
     #050a07;
 }
 .dimension-page[hidden] { display: none; }
+#about-page {
+  isolation: isolate;
+  background: #050a07;
+}
+#about-page .about-page-backdrop {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(5, 10, 7, .68), rgba(5, 10, 7, .56)),
+    linear-gradient(90deg, rgba(5, 10, 7, .22), rgba(5, 10, 7, .05) 55%, rgba(5, 10, 7, .36)),
+    url("past-image/website_background_riso.jpg") center 42% / cover no-repeat;
+}
+#about-page .about-page-backdrop.is-revealing {
+  animation: page-background-reveal 4s ease-in-out both;
+}
+#about-page > :not(.about-page-backdrop) {
+  position: relative;
+  z-index: 1;
+}
+.dimension-page--philosophical,
+.dimension-page--sociological,
+.dimension-page--anthropological,
+.dimension-page--psychological,
+.dimension-page--physical,
+.dimension-page--digital {
+  isolation: isolate;
+  background: #050a07;
+}
+.dimension-page--philosophical {
+  --dimension-background-image: url("past-image/456383f9-fabc-4b60-ad6d-3907d8daa83b.jpe");
+}
+.dimension-page--sociological {
+  --dimension-background-image: url("past-image/ceda276f-c942-4f03-9b94-cc537408d266.jpe");
+}
+.dimension-page--anthropological {
+  --dimension-background-image: url("past-image/sacred_collage.png");
+  --dimension-background-size: contain;
+  --dimension-glow-color: rgba(255, 190, 74, .3);
+  --dimension-glow-shadow: rgba(255, 190, 74, .32);
+}
+.dimension-page--psychological {
+  --dimension-background-image: url("past-image/inner-self-neon.png");
+  --dimension-background-blur: 6px;
+  --dimension-glow-color: rgba(89, 255, 131, .26);
+  --dimension-glow-shadow: rgba(89, 255, 131, .3);
+}
+.dimension-page--physical {
+  --dimension-background-image: url("past-image/appreciating-who-i-am.png");
+  --dimension-glow-color: rgba(177, 115, 255, .26);
+  --dimension-glow-shadow: rgba(86, 190, 255, .34);
+}
+.dimension-page--digital {
+  --dimension-background-image: url("past-image/who-am-i-online.png");
+  --dimension-glow-color: rgba(57, 224, 255, .28);
+  --dimension-glow-shadow: rgba(218, 65, 255, .34);
+}
+.dimension-page--philosophical::before,
+.dimension-page--sociological::before,
+.dimension-page--anthropological::before,
+.dimension-page--psychological::before,
+.dimension-page--physical::before,
+.dimension-page--digital::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(5, 10, 7, .68), rgba(5, 10, 7, .56)),
+    linear-gradient(90deg, rgba(5, 10, 7, .22), rgba(5, 10, 7, .05) 55%, rgba(5, 10, 7, .36)),
+    radial-gradient(ellipse at 50% 45%, var(--dimension-glow-color, rgba(89, 255, 131, .18)), transparent 68%),
+    var(--dimension-background-image) center / var(--dimension-background-size, cover) no-repeat;
+  opacity: 0;
+  transform: none;
+  filter: brightness(.88) blur(var(--dimension-background-blur, 2px));
+  box-shadow: inset 0 0 100px var(--dimension-glow-shadow, rgba(89, 255, 131, .2));
+}
+.dimension-page.is-revealing::before {
+  animation: dimension-background-reveal var(--dimension-reveal-duration, 2s) ease-in-out both;
+}
+.dimension-page--philosophical > :not(.sr-only),
+.dimension-page--sociological > :not(.sr-only),
+.dimension-page--anthropological > :not(.sr-only),
+.dimension-page--psychological > :not(.sr-only),
+.dimension-page--physical > :not(.sr-only),
+.dimension-page--digital > :not(.sr-only) {
+  position: relative;
+  z-index: 1;
+}
+@keyframes dimension-background-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes page-background-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.dimension-page.is-closing::after {
+  content: "";
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  pointer-events: none;
+  background: #050a07;
+  opacity: 0;
+  animation: dimension-page-darken var(--dimension-darken-duration, 2s) ease-in-out forwards;
+}
+.dimension-page.is-closing {
+  overscroll-behavior: none;
+  touch-action: none;
+}
+@keyframes dimension-page-darken {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 .dimension-page-top {
   display: flex;
   justify-content: space-between;
@@ -1051,10 +1168,14 @@ body.transition-background-blur main,
 body.transition-background-blur footer {
   filter: blur(7px);
 }
-body.dimension-transitioning main, body.dimension-transitioning .dimension-page {
+body.dimension-transitioning main {
   opacity: 0;
   transform: scale(.99);
   transition: opacity .2s ease, transform .2s ease, filter .35s ease;
+}
+body.dimension-transitioning .dimension-page {
+  opacity: 0;
+  transition: opacity .2s ease, filter .35s ease;
 }
 @media (max-width: 600px) {
   .dimension-page { padding: 22px 20px 50px; }
@@ -1063,6 +1184,24 @@ body.dimension-transitioning main, body.dimension-transitioning .dimension-page 
 }
 @media (prefers-reduced-motion: reduce) {
   body .topbar, body main, body footer { transition-duration: .35s !important; }
+  .dimension-page--philosophical::before,
+  .dimension-page--sociological::before,
+  .dimension-page--anthropological::before,
+  .dimension-page--psychological::before,
+  .dimension-page--physical::before,
+  .dimension-page--digital::before {
+    opacity: 1;
+    transform: none;
+    filter: brightness(.88) blur(var(--dimension-background-blur, 2px));
+  }
+  #about-page .about-page-backdrop.is-revealing { animation-duration: 4s !important; }
+  .dimension-page--philosophical::before,
+  .dimension-page--sociological::before,
+  .dimension-page--anthropological::before,
+  .dimension-page--psychological::before,
+  .dimension-page--physical::before,
+  .dimension-page--digital::before { animation-duration: var(--dimension-reveal-duration, 2s) !important; }
+  .dimension-page.is-closing::after { animation-duration: var(--dimension-darken-duration, 2s) !important; }
   .page-transition { transition-duration: .2s !important; }
   .page-transition.no-impact.playing { transition-duration: 0s !important; }
   .page-transition.playing span {
