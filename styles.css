@@ -1218,8 +1218,7 @@ a:active, button:active, .vision-card:active, .dimension:active {
   pointer-events: none;
   background:
     linear-gradient(180deg, rgba(5, 10, 7, .68), rgba(5, 10, 7, .56)),
-    linear-gradient(90deg, rgba(5, 10, 7, .22), rgba(5, 10, 7, .05) 55%, rgba(5, 10, 7, .36)),
-    url("past-image/about-01.jpe") center / cover no-repeat;
+    linear-gradient(90deg, rgba(5, 10, 7, .22), rgba(5, 10, 7, .05) 55%, rgba(5, 10, 7, .36));
 }
 #about-page .about-page-backdrop.is-revealing {
   animation: page-background-reveal 4s ease-in-out both;
