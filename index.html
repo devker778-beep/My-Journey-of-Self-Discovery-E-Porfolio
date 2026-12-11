@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=cultural-background">
+  <link rel="stylesheet" href="styles.css?v=static-lanyard-thin-1">
   <script type="importmap">
     {
       "imports": {
@@ -37,6 +37,38 @@
     </div>
   </div>
   <div class="binary-rain" aria-hidden="true"></div>
+  <div class="pacman-background" aria-hidden="true">
+    <div class="pacman-track">
+      <div class="pacman-pellets"></div>
+      <div class="pacman-blocks"></div>
+      <div class="pacman-character"></div>
+      <div class="pacman-ghost ghost-one" aria-hidden="true">
+        <span class="ghost-eye ghost-eye-left"></span>
+        <span class="ghost-eye ghost-eye-right"></span>
+      </div>
+      <div class="pacman-ghost ghost-two" aria-hidden="true">
+        <span class="ghost-eye ghost-eye-left"></span>
+        <span class="ghost-eye ghost-eye-right"></span>
+      </div>
+      <div class="pacman-ghost ghost-three" aria-hidden="true">
+        <span class="ghost-eye ghost-eye-left"></span>
+        <span class="ghost-eye ghost-eye-right"></span>
+      </div>
+      <div class="pacman-ghost ghost-four" aria-hidden="true">
+        <span class="ghost-eye ghost-eye-left"></span>
+        <span class="ghost-eye ghost-eye-right"></span>
+      </div>
+      <div class="pacman-pursuit-lines" aria-hidden="true"></div>
+    </div>
+    <div class="pacman-game-over" aria-live="polite" aria-hidden="true">
+      <span>GAME OVER</span>
+      <small>Pac-Man respawning...</small>
+    </div>
+    <div class="pacman-death" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+  </div>
   <div class="grain" aria-hidden="true"></div>
   <header class="topbar">
     <a class="brand" href="#home" aria-label="Back to top">
@@ -63,13 +95,12 @@
         <p class="hero-lead">An honest exploration of the person I am, the influences that shape me, and the person I am becoming.</p>
       </div>
       <div class="hero-art reveal" data-delay="150">
-        <svg class="id-lanyard" aria-hidden="true">
-          <path class="lanyard-shadow"></path>
-          <path class="lanyard-ribbon"></path>
-          <path class="lanyard-highlight"></path>
+        <svg class="id-lanyard" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path class="lanyard-shadow" d="M 53 0 C 53 10 53 18 53 24 C 53 29 52 32 53 35"></path>
+          <path class="lanyard-ribbon" d="M 53 0 C 53 10 53 18 53 24 C 53 29 52 32 53 35"></path>
+          <path class="lanyard-highlight" d="M 53 0 C 53 10 53 18 53 24 C 53 29 52 32 53 35"></path>
         </svg>
-        <span class="lanyard-neck" aria-hidden="true"></span>
-        <button class="portrait-card id-card" type="button" aria-label="Student ID card. Drag it or use the arrow keys to make it swing.">
+        <button class="portrait-card id-card" type="button" aria-label="Student ID card">
           <span class="id-card-clip" aria-hidden="true"></span>
           <span class="id-card-face">
             <span class="id-card-heading"><span>STUDENT PROFILE</span><span class="id-card-seal" aria-hidden="true"></span></span>
@@ -212,19 +243,19 @@
         <article class="vision-card coral reveal">
           <span class="vision-year">01–2 Years</span>
           <h3 contenteditable="true" data-placeholder="Near-term goal">Build My Foundation</h3>
-          <p contenteditable="true" data-placeholder="Describe a realistic first step.">Complete my first-year requirements, improve my programming and computer systems knowledge, develop better study habits, and become more confident communicating with others.</p>
+          <p contenteditable="true" data-placeholder="Describe a realistic first step.">During the next one to two years, my goal is to build a strong foundation in Information Technology as a BSIT student. I want to improve my knowledge and understanding of programming, web development, computer systems, networking, and other important areas of technology. I plan to spend more time practicing different programming languages, exploring development tools, and creating simple projects that will help improve my technical abilities. I also want to become better at solving problems, thinking critically, and understanding how technology works in real-world situations. Aside from developing my technical skills, I will focus on improving my time management, communication, discipline, and confidence. I know that learning new things can sometimes be challenging, but I believe that being consistent and willing to learn from my mistakes will help me become a better student and prepare me for future opportunities.</p>
           <button class="vision-open" type="button">Click here to view the full page <span aria-hidden="true">↗</span></button>
         </article>
         <article class="vision-card blue reveal" data-delay="100">
           <span class="vision-year">3–5 Years</span>
           <h3 contenteditable="true" data-placeholder="Growth goal">Grow Through Practice</h3>
-          <p contenteditable="true" data-placeholder="Describe the person you hope to become.">Complete my BSIT degree, build personal projects, improve my website and application development skills, and gain practical experience through projects or internships.</p>
+          <p contenteditable="true" data-placeholder="Describe the person you hope to become.">Within three to five years, I hope to gain more experience and apply the knowledge and skills I have developed throughout my college journey. My goal is to become more prepared for the professional world by participating in internships, working on real-world projects, and gaining practical experience in the field of Information Technology. I also want to explore different areas such as software development, web development, cybersecurity, and networking to discover which specialization best matches my interests and abilities. During this stage, I plan to build a professional portfolio that showcases my projects, achievements, and technical skills. I also want to improve my ability to work with other people, communicate effectively, and handle responsibilities in a professional environment. I understand that graduating from college is only one step toward achieving my dreams, so I will continue learning, practicing, and improving myself to become more capable and confident in my chosen career.</p>
           <button class="vision-open" type="button">Click here to view the full page <span aria-hidden="true">↗</span></button>
         </article>
         <article class="vision-card yellow reveal" data-delay="200">
           <span class="vision-year">5–10 Years</span>
           <h3 contenteditable="true" data-placeholder="Long-term vision">Become an IT Professional</h3>
-          <p contenteditable="true" data-placeholder="Describe your long-term aspiration.">Become a professional developer, find a stable job in the IT industry, become financially independent, support my family, and develop useful technology for my community.</p>
+          <p contenteditable="true" data-placeholder="Describe your long-term aspiration.">Within five to ten years, I see myself becoming a skilled and responsible IT professional with enough knowledge and experience to contribute to the technology industry. I want to establish a stable career where I can use my technical abilities to develop useful solutions, solve problems, and help people through technology. I hope to become successful in my chosen specialization and gain the confidence to handle more advanced projects and professional responsibilities. I also plan to continue learning about new technologies, improving my skills, and earning certifications that can help me grow in my career. Aside from achieving professional success, one of my biggest goals is to become financially independent and provide support for my family. I want my hard work and dedication to lead to a better future, not only for myself but also for the people who have supported me along the way. I know that reaching these goals will require patience, determination, and continuous effort, but I am willing to face challenges and keep moving forward until I achieve the future I have always wanted.</p>
           <button class="vision-open" type="button">Click here to view the full page <span aria-hidden="true">↗</span></button>
         </article>
       </div>
@@ -260,6 +291,13 @@
       <p class="dimension-page-tag">My biography</p>
       <h1 id="about-page-title" tabindex="-1">Who Am I?</h1>
       <p class="about-page-name"></p>
+      <div class="about-page-gallery" aria-label="Who Am I photos">
+        <figure class="about-page-photo about-page-photo--one"><img src="past-image/about-01.jpe" alt="El John Abanto"></figure>
+        <figure class="about-page-photo about-page-photo--two"><img src="past-image/about-02.jpe" alt="El John Abanto"></figure>
+        <figure class="about-page-photo about-page-photo--three"><img src="past-image/a901cd39-987b-443e-b983-8bcec87b1dac.jpe" alt="El John Abanto"></figure>
+        <figure class="about-page-photo about-page-photo--four"><img src="past-image/about-04.jpe" alt="El John Abanto"></figure>
+        <figure class="about-page-photo about-page-photo--five"><img src="past-image/about-05.jpe" alt="El John Abanto"></figure>
+      </div>
       <div class="about-page-bio dimension-page-reflection editable-block" contenteditable="true"></div>
       <p class="card-label">The parts of me</p>
       <div class="about-page-identity editable-list"></div>
@@ -281,6 +319,44 @@
       <p class="dimension-page-tag"></p>
       <h1 id="dimension-page-title" tabindex="-1"></h1>
       <p class="dimension-page-prompt"></p>
+      <div class="dimension-page-gallery" aria-label="Dimension images" hidden>
+        <figure class="dimension-page-image dimension-page-image--one" data-gallery-page="philosophical">
+          <img src="past-image/06aebbb6-c903-4370-87c2-a3e79f892cdd.jpe" alt="What Defines Me image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--two" data-gallery-page="philosophical">
+          <img src="past-image/807230ce-559e-4813-a81e-849691ca5961.jpe" alt="What Defines Me image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--three" data-gallery-page="sociological">
+          <img src="past-image/077aaf1e-dc53-46a7-b7c6-abe7d4256c92.jpe" alt="Me and Society image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--four" data-gallery-page="sociological">
+          <img src="past-image/68027dc2-1799-47d6-91ef-5111d551c4db.jpe" alt="Me and Society image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--five" data-gallery-page="anthropological">
+          <img src="past-image/cultural-identity-church.png" alt="My Cultural Identity church image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--six" data-gallery-page="anthropological">
+          <img src="past-image/outside_the_church.jpe" alt="Outside the church">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--seven" data-gallery-page="psychological">
+          <img src="past-image/af4cc842-46f1-421e-97d2-7dbed960f836.jpe" alt="Understanding My Inner Self image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--eight" data-gallery-page="psychological">
+          <img src="past-image/56ea7e6c-6119-4e97-8503-dcf38da370bd.jpe" alt="Understanding My Inner Self image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--nine" data-gallery-page="physical">
+          <img src="past-image/1edec4a1-be3c-4be0-af18-4b66204c5c6e.jpe" alt="Appreciating Who I Am image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--ten" data-gallery-page="physical">
+          <img src="past-image/b7213073-9052-4b3c-a885-ada1a937e2c2.jpe" alt="Appreciating Who I Am image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--thirteen" data-gallery-page="digital">
+          <img src="past-image/digital-03.jpe" alt="Who Am I Online image">
+        </figure>
+        <figure class="dimension-page-image dimension-page-image--fourteen" data-gallery-page="digital">
+          <img src="past-image/digital-04.jpe" alt="Who Am I Online image">
+        </figure>
+      </div>
       <div class="dimension-page-reflection editable-block" contenteditable="true"></div>
       <div class="dimension-page-navigation">
         <button class="dimension-previous" type="button">← Previous page</button>
@@ -307,17 +383,11 @@
     <p class="future-sound-status sound-status sr-only" aria-live="polite"></p>
   </section>
   <div class="page-transition" aria-hidden="true"></div>
-  <button class="old-tv-widget" id="old-tv-widget" type="button" aria-label="Turn the old television">
-    <canvas class="old-tv-canvas" aria-hidden="true"></canvas>
-    <span class="old-tv-status sr-only" role="status" aria-live="polite">Loading the old television.</span>
-  </button>
-
   <footer>
     <p>My Journey of Self-Discovery</p>
     <a href="#home">Back to top ↑</a>
   </footer>
 
-  <script src="script.js?v=direct-dimension-links-1"></script>
-  <script type="module" src="old-tv.js"></script>
+  <script src="script.js?v=static-id-with-lanyard-1"></script>
 </body>
 </html>
