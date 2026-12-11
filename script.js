@@ -51,12 +51,9 @@ window.requestAnimationFrame(updateLoaderProgress);
 
 function stagePortraitAtTop() {
   if (portraitIntroStarted || portrait.classList.contains("badge-staged")) return;
-  const artRect = heroArt.getBoundingClientRect();
-  const neckRect = lanyardNeck.getBoundingClientRect();
   portrait.style.setProperty("--badge-rest-top", window.getComputedStyle(portrait).top);
-  portrait.style.setProperty("--badge-stage-top", `${neckRect.bottom - artRect.top + 32}px`);
+  portrait.style.setProperty("--badge-stage-top", window.getComputedStyle(portrait).top);
   portrait.classList.add("badge-staged");
-  drawIntroLanyard();
 }
 
 function finishSiteLoader() {
@@ -156,6 +153,747 @@ function leaveBinaryAfterimages() {
 }
 window.setInterval(leaveBinaryAfterimages, isCompactViewport ? 1200 : 500);
 
+const pacmanBackground = document.querySelector(".pacman-background");
+const pacmanCharacter = pacmanBackground.querySelector(".pacman-character");
+const pacmanGhosts = Array.from(pacmanBackground.querySelectorAll(".pacman-ghost"));
+const pacmanPelletsContainer = pacmanBackground.querySelector(".pacman-pellets");
+const pacmanBlocksContainer = pacmanBackground.querySelector(".pacman-blocks");
+const pacmanPursuitLinesContainer = pacmanBackground.querySelector(".pacman-pursuit-lines");
+const pacmanGameOver = document.querySelector(".pacman-game-over");
+const pacmanDeath = document.querySelector(".pacman-death");
+const chaseActors = [
+  { element: pacmanCharacter, x: -72, y: 0, targetX: 0, targetY: 0, speed: 34, size: 48, hitRadius: 22, escapeUntil: 0, roamUntil: 0, spawnX: 0.10, spawnY: 0.72 },
+  ...pacmanGhosts.map((element, index) => ({
+    element,
+    x: -120 - index * 70,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    speed: 62 + index * 3,
+    size: 46,
+    hitRadius: 21,
+    pursuitAngle: (Math.PI * 2 * index) / pacmanGhosts.length,
+    targetUpdateAt: 0,
+    chaseUntil: 0,
+    roamUntil: 0,
+    chaseMode: true,
+    spawnX: [0.88, 0.88, 0.12, 0.52][index],
+    spawnY: [0.10, 0.82, 0.10, 0.52][index]
+  }))
+];
+let chasePreviousTime = performance.now();
+let pacmanCaught = false;
+const pacmanActor = chaseActors[0];
+const ghostActors = chaseActors.slice(1);
+const pacmanPellets = [];
+const pacmanBlocks = [];
+const pacmanPursuitLines = pacmanGhosts.map((ghost, index) => {
+  const line = document.createElement("span");
+  line.className = "pacman-pursuit-line";
+  line.style.setProperty("--ghost-color", getComputedStyle(ghost).getPropertyValue("--ghost-color"));
+  pacmanPursuitLinesContainer.appendChild(line);
+  return { element: line, ghostIndex: index };
+});
+
+function randomPelletPosition(pellet) {
+  pellet.x = 24 + Math.random() * Math.max(24, window.innerWidth - 48);
+  pellet.y = 24 + Math.random() * Math.max(24, window.innerHeight - 48);
+  pellet.element.style.transform = `translate3d(${pellet.x}px, ${pellet.y}px, 0)`;
+}
+
+for (let index = 0; index < 24; index += 1) {
+  const element = document.createElement("span");
+  element.className = "pacman-pellet";
+  element.setAttribute("aria-hidden", "true");
+  pacmanPelletsContainer.appendChild(element);
+
+  const pellet = { element, x: 0, y: 0, active: true, respawnAt: 0 };
+  randomPelletPosition(pellet);
+  pacmanPellets.push(pellet);
+}
+
+function randomBlockPosition(block) {
+  block.x = 24 + Math.random() * Math.max(24, window.innerWidth - block.width - 48);
+  block.y = 24 + Math.random() * Math.max(24, window.innerHeight - block.height - 48);
+  block.element.style.transform = `translate3d(${block.x}px, ${block.y}px, 0)`;
+}
+
+function blocksOverlap(first, second, padding = 0) {
+  return (
+    first.x < second.x + second.width + padding &&
+    first.x + first.width + padding > second.x &&
+    first.y < second.y + second.height + padding &&
+    first.y + first.height + padding > second.y
+  );
+}
+
+function hasSafeMazeCorridor(block) {
+  return pacmanBlocks.every((otherBlock) => {
+    const horizontalOverlap = block.x < otherBlock.x + otherBlock.width &&
+      block.x + block.width > otherBlock.x;
+    const verticalOverlap = block.y < otherBlock.y + otherBlock.height &&
+      block.y + block.height > otherBlock.y;
+
+    if (horizontalOverlap) {
+      const verticalGap = Math.max(
+        block.y - (otherBlock.y + otherBlock.height),
+        otherBlock.y - (block.y + block.height)
+      );
+      if (verticalGap >= 0 && verticalGap < 64) return false;
+    }
+
+    if (verticalOverlap) {
+      const horizontalGap = Math.max(
+        block.x - (otherBlock.x + otherBlock.width),
+        otherBlock.x - (block.x + block.width)
+      );
+      if (horizontalGap >= 0 && horizontalGap < 64) return false;
+    }
+
+    return true;
+  });
+}
+
+const mazeTemplates = [
+  [
+    [0.04, 0.10, 0.22, 0.035], [0.34, 0.10, 0.22, 0.035],
+    [0.64, 0.10, 0.22, 0.035], [0.12, 0.24, 0.035, 0.18],
+    [0.34, 0.24, 0.22, 0.035], [0.63, 0.24, 0.035, 0.18],
+    [0.76, 0.24, 0.16, 0.035], [0.04, 0.46, 0.22, 0.035],
+    [0.34, 0.42, 0.035, 0.18], [0.48, 0.46, 0.22, 0.035],
+    [0.77, 0.42, 0.035, 0.18], [0.12, 0.68, 0.035, 0.18],
+    [0.28, 0.68, 0.22, 0.035], [0.58, 0.68, 0.035, 0.18],
+    [0.72, 0.68, 0.20, 0.035]
+  ],
+  [
+    [0.04, 0.14, 0.20, 0.035], [0.30, 0.14, 0.035, 0.18],
+    [0.42, 0.14, 0.20, 0.035], [0.70, 0.14, 0.035, 0.18],
+    [0.78, 0.14, 0.18, 0.035], [0.10, 0.36, 0.20, 0.035],
+    [0.38, 0.34, 0.035, 0.18], [0.52, 0.36, 0.20, 0.035],
+    [0.79, 0.34, 0.035, 0.18], [0.04, 0.58, 0.035, 0.18],
+    [0.18, 0.58, 0.20, 0.035], [0.46, 0.58, 0.035, 0.18],
+    [0.58, 0.58, 0.20, 0.035], [0.84, 0.58, 0.035, 0.18],
+    [0.18, 0.82, 0.22, 0.035], [0.50, 0.82, 0.22, 0.035]
+  ]
+];
+const selectedMaze = mazeTemplates[Math.floor(Math.random() * mazeTemplates.length)];
+
+selectedMaze.forEach((mazeWall) => {
+  const element = document.createElement("span");
+  element.className = "pacman-block";
+  element.setAttribute("aria-hidden", "true");
+  const [normalizedX, normalizedY, normalizedWidth, normalizedHeight] = mazeWall;
+  const width = normalizedWidth * window.innerWidth < 64
+    ? 8
+    : Math.max(48, normalizedWidth * window.innerWidth);
+  const height = normalizedHeight * window.innerHeight < 64
+    ? 8
+    : Math.max(48, normalizedHeight * window.innerHeight);
+  const block = {
+    element,
+    x: normalizedX * window.innerWidth,
+    y: normalizedY * window.innerHeight,
+    width,
+    height
+  };
+  element.style.setProperty("--block-width", `${width}px`);
+  element.style.setProperty("--block-height", `${height}px`);
+  element.style.transform = `translate3d(${block.x}px, ${block.y}px, 0)`;
+  pacmanBlocksContainer.appendChild(element);
+  pacmanBlocks.push(block);
+});
+
+function clampActorPosition(actor) {
+  actor.x = Math.max(0, Math.min(window.innerWidth - actor.size, actor.x));
+  actor.y = Math.max(0, Math.min(window.innerHeight - actor.size, actor.y));
+}
+
+function clampActorTarget(actor) {
+  actor.targetX = Math.max(0, Math.min(window.innerWidth - actor.size, actor.targetX));
+  actor.targetY = Math.max(0, Math.min(window.innerHeight - actor.size, actor.targetY));
+}
+
+function actorHitsBlock(actor, nextX = actor.x, nextY = actor.y) {
+  const actorBounds = {
+    x: nextX,
+    y: nextY,
+    width: actor.size,
+    height: actor.size
+  };
+  return pacmanBlocks.some((block) => blocksOverlap(actorBounds, block, 8));
+}
+
+const mazeGrid = {
+  cellSize: 64,
+  columns: Math.ceil(window.innerWidth / 64),
+  rows: Math.ceil(window.innerHeight / 64)
+};
+
+function gridCellForPoint(x, y) {
+  return {
+    column: Math.max(0, Math.min(mazeGrid.columns - 1, Math.floor(x / mazeGrid.cellSize))),
+    row: Math.max(0, Math.min(mazeGrid.rows - 1, Math.floor(y / mazeGrid.cellSize)))
+  };
+}
+
+function gridCellCenter(column, row) {
+  return {
+    x: Math.min(window.innerWidth - 48, column * mazeGrid.cellSize + (mazeGrid.cellSize - 48) / 2),
+    y: Math.min(window.innerHeight - 48, row * mazeGrid.cellSize + (mazeGrid.cellSize - 48) / 2)
+  };
+}
+
+function gridCellIsWalkable(column, row) {
+  const center = gridCellCenter(column, row);
+  return !actorHitsBlock({ size: 48 }, center.x, center.y);
+}
+
+function gridIndex(column, row) {
+  return row * mazeGrid.columns + column;
+}
+
+function nearestWalkableCell(x, y) {
+  const origin = gridCellForPoint(x, y);
+  const candidates = [];
+
+  for (let row = 0; row < mazeGrid.rows; row += 1) {
+    for (let column = 0; column < mazeGrid.columns; column += 1) {
+      if (!gridCellIsWalkable(column, row)) continue;
+      candidates.push({
+        column,
+        row,
+        distance: Math.hypot(column - origin.column, row - origin.row)
+      });
+    }
+  }
+
+  candidates.sort((first, second) => first.distance - second.distance);
+  return candidates[0] || origin;
+}
+
+function findNextGridStep(actor, targetX, targetY) {
+  const start = gridCellForPoint(actor.x + actor.size / 2, actor.y + actor.size / 2);
+  const target = nearestWalkableCell(targetX, targetY);
+  const startIndex = gridIndex(start.column, start.row);
+  const targetIndex = gridIndex(target.column, target.row);
+
+  if (!gridCellIsWalkable(start.column, start.row)) {
+    const safeStart = nearestWalkableCell(actor.x, actor.y);
+    actor.x = gridCellCenter(safeStart.column, safeStart.row).x;
+    actor.y = gridCellCenter(safeStart.column, safeStart.row).y;
+  }
+
+  const queue = [startIndex];
+  const visited = new Set([startIndex]);
+  const previous = new Map();
+  const directions = [
+    [1, 0], [-1, 0], [0, 1], [0, -1]
+  ];
+
+  while (queue.length > 0) {
+    const currentIndex = queue.shift();
+    if (currentIndex === targetIndex) break;
+    const currentColumn = currentIndex % mazeGrid.columns;
+    const currentRow = Math.floor(currentIndex / mazeGrid.columns);
+
+    directions.forEach(([columnOffset, rowOffset]) => {
+      const column = currentColumn + columnOffset;
+      const row = currentRow + rowOffset;
+      if (column < 0 || row < 0 || column >= mazeGrid.columns || row >= mazeGrid.rows) return;
+      if (!gridCellIsWalkable(column, row)) return;
+      const nextIndex = gridIndex(column, row);
+      if (visited.has(nextIndex)) return;
+      visited.add(nextIndex);
+      previous.set(nextIndex, currentIndex);
+      queue.push(nextIndex);
+    });
+  }
+
+  if (!visited.has(targetIndex)) return null;
+
+  let stepIndex = targetIndex;
+  while (previous.has(stepIndex) && previous.get(stepIndex) !== startIndex) {
+    stepIndex = previous.get(stepIndex);
+  }
+
+  if (stepIndex === startIndex) return null;
+  return gridCellCenter(stepIndex % mazeGrid.columns, Math.floor(stepIndex / mazeGrid.columns));
+}
+
+function findReachableFallbackTarget(actor) {
+  const origin = gridCellForPoint(actor.x + actor.size / 2, actor.y + actor.size / 2);
+  const candidates = [];
+
+  for (let row = 0; row < mazeGrid.rows; row += 1) {
+    for (let column = 0; column < mazeGrid.columns; column += 1) {
+      if (!gridCellIsWalkable(column, row)) continue;
+      const center = gridCellCenter(column, row);
+      candidates.push({
+        x: center.x,
+        y: center.y,
+        distance: Math.hypot(column - origin.column, row - origin.row)
+      });
+    }
+  }
+
+  candidates.sort((first, second) => second.distance - first.distance);
+  return candidates[0] || { x: actor.x, y: actor.y };
+}
+
+function findRandomWanderTarget(actor) {
+  const candidates = [];
+
+  for (let row = 0; row < mazeGrid.rows; row += 1) {
+    for (let column = 0; column < mazeGrid.columns; column += 1) {
+      if (!gridCellIsWalkable(column, row)) continue;
+      const center = gridCellCenter(column, row);
+      const distance = Math.hypot(actor.x - center.x, actor.y - center.y);
+      if (distance < 90) continue;
+      candidates.push(center);
+    }
+  }
+
+  if (candidates.length === 0) return findReachableFallbackTarget(actor);
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function findFallbackWaypoint(actor) {
+  const start = gridCellForPoint(actor.x + actor.size / 2, actor.y + actor.size / 2);
+  const candidates = [
+    [1, 0], [-1, 0], [0, 1], [0, -1]
+  ].map(([columnOffset, rowOffset]) => {
+    const column = start.column + columnOffset;
+    const row = start.row + rowOffset;
+    if (column < 0 || row < 0 || column >= mazeGrid.columns || row >= mazeGrid.rows) return null;
+    if (!gridCellIsWalkable(column, row)) return null;
+    const center = gridCellCenter(column, row);
+    return {
+      ...center,
+      distance: Math.hypot(center.x - actor.targetX, center.y - actor.targetY)
+    };
+  }).filter(Boolean);
+
+  candidates.sort((first, second) => first.distance - second.distance);
+  return candidates[0] || null;
+}
+
+function findUnblockedPursuitWaypoint(actor, targetX, targetY) {
+  const directDistance = Math.hypot(targetX - actor.x, targetY - actor.y);
+  if (directDistance < 1) return null;
+
+  const directionX = (targetX - actor.x) / directDistance;
+  const directionY = (targetY - actor.y) / directDistance;
+  const candidates = [
+    { x: actor.x + directionX * 64, y: actor.y + directionY * 64 },
+    { x: actor.x + directionX * 64, y: actor.y },
+    { x: actor.x, y: actor.y + directionY * 64 },
+    { x: actor.x - directionY * 64, y: actor.y + directionX * 64 },
+    { x: actor.x + directionY * 64, y: actor.y - directionX * 64 }
+  ];
+
+  return candidates.find((candidate) => {
+    const centerX = candidate.x + actor.size / 2;
+    const centerY = candidate.y + actor.size / 2;
+    return centerX >= 0 && centerY >= 0 &&
+      centerX <= window.innerWidth && centerY <= window.innerHeight &&
+      !actorHitsBlock(actor, candidate.x, candidate.y);
+  }) || null;
+}
+
+pacmanPellets.forEach((pellet) => {
+  let attempts = 0;
+  do {
+    randomPelletPosition(pellet);
+    attempts += 1;
+  } while (attempts < 40 && actorHitsBlock({ size: 8 }, pellet.x, pellet.y));
+});
+
+function nearestGhostDistance() {
+  return Math.min(...ghostActors.map((ghost) => Math.hypot(pacmanActor.x - ghost.x, pacmanActor.y - ghost.y)));
+}
+
+function ghostCanSeePacman(ghost) {
+  const ghostCenterX = ghost.x + ghost.size / 2;
+  const ghostCenterY = ghost.y + ghost.size / 2;
+  const pacmanCenterX = pacmanActor.x + pacmanActor.size / 2;
+  const pacmanCenterY = pacmanActor.y + pacmanActor.size / 2;
+  const alignedHorizontally = Math.abs(ghostCenterY - pacmanCenterY) < mazeGrid.cellSize / 2;
+  const alignedVertically = Math.abs(ghostCenterX - pacmanCenterX) < mazeGrid.cellSize / 2;
+  if (!alignedHorizontally && !alignedVertically) return false;
+
+  const startX = Math.min(ghostCenterX, pacmanCenterX);
+  const endX = Math.max(ghostCenterX, pacmanCenterX);
+  const startY = Math.min(ghostCenterY, pacmanCenterY);
+  const endY = Math.max(ghostCenterY, pacmanCenterY);
+
+  return !pacmanBlocks.some((block) =>
+    alignedHorizontally
+      ? block.x < endX && block.x + block.width > startX &&
+        block.y < ghostCenterY + 12 && block.y + block.height > ghostCenterY - 12
+      : block.y < endY && block.y + block.height > startY &&
+        block.x < ghostCenterX + 12 && block.x + block.width > ghostCenterX - 12
+  );
+}
+
+function setPacmanEscapeTarget() {
+  let nearestGhost = ghostActors[0];
+  let nearestDistance = Number.POSITIVE_INFINITY;
+
+  ghostActors.forEach((ghost) => {
+    const distance = Math.hypot(pacmanActor.x - ghost.x, pacmanActor.y - ghost.y);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestGhost = ghost;
+    }
+  });
+
+  const awayX = pacmanActor.x - nearestGhost.x;
+  const awayY = pacmanActor.y - nearestGhost.y;
+  const awayDistance = Math.hypot(awayX, awayY) || 1;
+  const escapeDistance = 130 + Math.random() * 90;
+  pacmanActor.targetX = pacmanActor.x + (awayX / awayDistance) * escapeDistance;
+  pacmanActor.targetY = pacmanActor.y + (awayY / awayDistance) * escapeDistance * 0.7;
+  clampActorTarget(pacmanActor);
+}
+
+function choosePacmanTarget(timestamp) {
+  if (timestamp < pacmanActor.roamUntil) return;
+
+  const activePellets = pacmanPellets.filter((pellet) => pellet.active);
+  if (activePellets.length === 0) return;
+
+  const nearestPellet = activePellets
+    .map((pellet) => ({
+      pellet,
+      distance: Math.hypot(pacmanActor.x - pellet.x, pacmanActor.y - pellet.y)
+    }))
+    .sort((first, second) => first.distance - second.distance)[0];
+
+  const roamChance = Math.random();
+  if (roamChance < 0.42) {
+    const fallback = findReachableFallbackTarget(pacmanActor);
+    pacmanActor.targetX = fallback.x;
+    pacmanActor.targetY = fallback.y;
+  } else {
+    pacmanActor.targetX = nearestPellet.pellet.x;
+    pacmanActor.targetY = nearestPellet.pellet.y;
+  }
+
+  pacmanActor.roamUntil = timestamp + 900 + Math.random() * 1400;
+}
+
+function updateGhostTarget(ghost, timestamp) {
+  if (ghost.chaseMode && timestamp >= ghost.chaseUntil) {
+    ghost.chaseMode = false;
+    ghost.roamUntil = timestamp + 5000;
+  } else if (!ghost.chaseMode && timestamp >= ghost.roamUntil) {
+    ghost.chaseMode = true;
+    ghost.chaseUntil = timestamp + 10000;
+  }
+
+  if (!ghost.chaseMode) {
+    if (timestamp < ghost.targetUpdateAt) return;
+    const roamTarget = findRandomWanderTarget(ghost);
+    ghost.targetX = roamTarget.x;
+    ghost.targetY = roamTarget.y;
+    ghost.targetUpdateAt = timestamp + 900 + Math.random() * 1100;
+    clampActorTarget(ghost);
+    return;
+  }
+
+  const ghostIndex = ghostActors.indexOf(ghost);
+  const pursuitOffsets = [
+    [0, 0],
+    [52, -36],
+    [-52, 36],
+    [36, 52]
+  ];
+  const [offsetX, offsetY] = pursuitOffsets[ghostIndex];
+  ghost.targetX = pacmanActor.x + offsetX;
+  ghost.targetY = pacmanActor.y + offsetY;
+  ghost.targetUpdateAt = timestamp + 80 + ghostIndex * 20;
+  clampActorTarget(ghost);
+}
+
+function moveChaseActor(actor, elapsedSeconds, timestamp) {
+  if (actor !== pacmanActor && actor.chaseMode) {
+    actor.waypoint = {
+      x: actor.targetX,
+      y: actor.targetY
+    };
+  }
+
+  if (timestamp >= actor.pathUpdateAt || !actor.waypoint) {
+    if (actor !== pacmanActor && actor.chaseMode) {
+      actor.waypoint = {
+        x: actor.targetX,
+        y: actor.targetY
+      };
+    } else {
+      actor.waypoint = findNextGridStep(actor, actor.targetX, actor.targetY);
+    }
+    actor.pathUpdateAt = timestamp + 220;
+  }
+
+  if (!actor.waypoint) {
+    const fallback = findReachableFallbackTarget(actor);
+    actor.targetX = fallback.x;
+    actor.targetY = fallback.y;
+    actor.waypoint = findNextGridStep(actor, actor.targetX, actor.targetY);
+    if (!actor.waypoint) actor.waypoint = findFallbackWaypoint(actor);
+    if (!actor.waypoint && actor !== pacmanActor) {
+      actor.waypoint = findUnblockedPursuitWaypoint(actor, pacmanActor.x, pacmanActor.y);
+    }
+    actor.pathUpdateAt = timestamp + 220;
+    if (!actor.waypoint) return;
+  }
+  const deltaX = actor.waypoint.x - actor.x;
+  const deltaY = actor.waypoint.y - actor.y;
+  const distance = Math.hypot(deltaX, deltaY);
+
+  if (distance < 4) {
+    actor.waypoint = null;
+    actor.pathUpdateAt = 0;
+    return;
+  }
+
+  const step = actor.speed * elapsedSeconds;
+  actor.x += (deltaX / distance) * Math.min(step, distance);
+  actor.y += (deltaY / distance) * Math.min(step, distance);
+  if (actorHitsBlock(actor, actor.x, actor.y)) {
+    actor.x -= (deltaX / distance) * Math.min(step, distance);
+    actor.y -= (deltaY / distance) * Math.min(step, distance);
+    actor.waypoint = null;
+    actor.pathUpdateAt = 0;
+    return;
+  }
+  clampActorPosition(actor);
+  actor.direction = Math.abs(deltaX) > Math.abs(deltaY)
+    ? (deltaX < 0 ? "left" : "right")
+    : (deltaY < 0 ? "up" : "down");
+  const rotations = { right: 0, down: 90, left: 180, up: -90 };
+  const rotation = actor === pacmanActor ? ` rotate(${rotations[actor.direction]}deg)` : "";
+  actor.element.style.transform = `translate3d(${actor.x}px, ${actor.y}px, 0)${rotation}`;
+}
+
+function keepPacmanSafe() {
+  ghostActors.forEach((ghost) => {
+    const deltaX = ghost.x - pacmanActor.x;
+    const deltaY = ghost.y - pacmanActor.y;
+    const distance = Math.hypot(deltaX, deltaY);
+    const safeDistance = pacmanActor.hitRadius + ghost.hitRadius + 24;
+
+    if (distance >= safeDistance) return;
+
+    const pushDistance = safeDistance - distance;
+    const directionX = distance ? deltaX / distance : 1;
+    const directionY = distance ? deltaY / distance : 0;
+    ghost.x += directionX * pushDistance;
+    ghost.y += directionY * pushDistance;
+    clampActorPosition(ghost);
+    ghost.targetUpdateAt = 0;
+  });
+}
+
+function respawnPacman() {
+  const walkableCells = [];
+  for (let row = 0; row < mazeGrid.rows; row += 1) {
+    for (let column = 0; column < mazeGrid.columns; column += 1) {
+      if (!gridCellIsWalkable(column, row)) continue;
+      const position = gridCellCenter(column, row);
+      const isSafe = ghostActors.every((ghost) =>
+        Math.hypot(position.x - ghost.x, position.y - ghost.y) > 240
+      );
+      if (isSafe) walkableCells.push(position);
+    }
+  }
+
+  const spawn = walkableCells[Math.floor(Math.random() * walkableCells.length)] ||
+    gridCellCenter(0, 0);
+  pacmanActor.x = spawn.x;
+  pacmanActor.y = spawn.y;
+  pacmanActor.targetX = spawn.x;
+  pacmanActor.targetY = spawn.y;
+  pacmanActor.waypoint = null;
+  pacmanActor.pathUpdateAt = 0;
+  pacmanActor.escapeUntil = 0;
+  pacmanActor.roamUntil = 0;
+  pacmanActor.element.style.transform = `translate3d(${spawn.x}px, ${spawn.y}px, 0)`;
+}
+
+function catchPacman() {
+  if (pacmanCaught) return;
+  pacmanCaught = true;
+  pacmanGameOver.classList.add("is-visible");
+  pacmanGameOver.setAttribute("aria-hidden", "false");
+  pacmanDeath.style.left = `${pacmanActor.x}px`;
+  pacmanDeath.style.top = `${pacmanActor.y}px`;
+  pacmanDeath.classList.remove("is-visible");
+  void pacmanDeath.offsetWidth;
+  pacmanDeath.classList.add("is-visible");
+  pacmanActor.element.style.opacity = "0";
+
+  window.setTimeout(() => {
+    respawnPacman();
+    pacmanActor.element.style.opacity = "1";
+    pacmanDeath.classList.remove("is-visible");
+    pacmanGameOver.classList.remove("is-visible");
+    pacmanGameOver.setAttribute("aria-hidden", "true");
+    pacmanCaught = false;
+  }, 1250);
+}
+
+function pacmanWasCaught() {
+  const catchDistance = pacmanActor.hitRadius + 21;
+  return ghostActors.some((ghost) =>
+    Math.hypot(pacmanActor.x - ghost.x, pacmanActor.y - ghost.y) < catchDistance
+  );
+}
+
+function updatePacmanPellets(timestamp) {
+  pacmanPellets.forEach((pellet) => {
+    if (!pellet.active) {
+      if (timestamp < pellet.respawnAt) return;
+      pellet.active = true;
+      pellet.element.hidden = false;
+      randomPelletPosition(pellet);
+      return;
+    }
+
+    const distance = Math.hypot(
+      pacmanActor.x + pacmanActor.size / 2 - pellet.x,
+      pacmanActor.y + pacmanActor.size / 2 - pellet.y
+    );
+
+    if (distance > 30) return;
+    pellet.active = false;
+    pellet.respawnAt = timestamp + 1200 + Math.random() * 2800;
+    pellet.element.hidden = true;
+  });
+}
+
+function updatePacmanPursuitLines() {
+  pacmanPursuitLines.forEach(({ element, ghostIndex }) => {
+    const ghost = ghostActors[ghostIndex];
+    const visible = ghost.chaseMode && !pacmanCaught;
+    element.hidden = !visible;
+    if (!visible) return;
+
+    const path = findPursuitPath(ghost);
+    element.replaceChildren();
+    path.slice(0, -1).forEach((point, index) => {
+      const nextPoint = path[index + 1];
+      const deltaX = nextPoint.x - point.x;
+      const deltaY = nextPoint.y - point.y;
+      const segment = document.createElement("span");
+      segment.className = "pacman-pursuit-segment";
+      segment.style.setProperty("--segment-x", `${point.x}px`);
+      segment.style.setProperty("--segment-y", `${point.y}px`);
+      segment.style.setProperty("--segment-length", `${Math.hypot(deltaX, deltaY)}px`);
+      segment.style.setProperty("--segment-angle", `${Math.atan2(deltaY, deltaX)}rad`);
+      element.appendChild(segment);
+    });
+  });
+}
+
+function findPursuitPath(actor) {
+  const start = gridCellForPoint(actor.x + actor.size / 2, actor.y + actor.size / 2);
+  const target = nearestWalkableCell(pacmanActor.x, pacmanActor.y);
+  const startIndex = gridIndex(start.column, start.row);
+  const targetIndex = gridIndex(target.column, target.row);
+  const queue = [startIndex];
+  const visited = new Set([startIndex]);
+  const previous = new Map();
+  const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  while (queue.length > 0) {
+    const currentIndex = queue.shift();
+    if (currentIndex === targetIndex) break;
+    const currentColumn = currentIndex % mazeGrid.columns;
+    const currentRow = Math.floor(currentIndex / mazeGrid.columns);
+
+    directions.forEach(([columnOffset, rowOffset]) => {
+      const column = currentColumn + columnOffset;
+      const row = currentRow + rowOffset;
+      if (column < 0 || row < 0 || column >= mazeGrid.columns || row >= mazeGrid.rows) return;
+      if (!gridCellIsWalkable(column, row)) return;
+      const nextIndex = gridIndex(column, row);
+      if (visited.has(nextIndex)) return;
+      visited.add(nextIndex);
+      previous.set(nextIndex, currentIndex);
+      queue.push(nextIndex);
+    });
+  }
+
+  if (!visited.has(targetIndex)) {
+    return [
+      { x: actor.x + actor.size / 2, y: actor.y + actor.size / 2 },
+      { x: pacmanActor.x + pacmanActor.size / 2, y: pacmanActor.y + pacmanActor.size / 2 }
+    ];
+  }
+
+  const pathIndexes = [];
+  let currentIndex = targetIndex;
+  while (currentIndex !== undefined) {
+    pathIndexes.unshift(currentIndex);
+    if (currentIndex === startIndex) break;
+    currentIndex = previous.get(currentIndex);
+  }
+
+  return pathIndexes.map((index) => {
+    const center = gridCellCenter(index % mazeGrid.columns, Math.floor(index / mazeGrid.columns));
+    return { x: center.x + 24, y: center.y + 24 };
+  });
+}
+
+function animatePacmanChase(timestamp) {
+  const elapsedSeconds = Math.min((timestamp - chasePreviousTime) / 1000, 0.05);
+  chasePreviousTime = timestamp;
+
+  if (pacmanCaught) {
+    window.requestAnimationFrame(animatePacmanChase);
+    return;
+  }
+
+  if (nearestGhostDistance() < 145 && timestamp >= pacmanActor.escapeUntil) {
+    setPacmanEscapeTarget();
+    pacmanActor.escapeUntil = timestamp + 1200 + Math.random() * 800;
+    pacmanActor.roamUntil = pacmanActor.escapeUntil;
+  } else {
+    choosePacmanTarget(timestamp);
+  }
+  moveChaseActor(pacmanActor, elapsedSeconds, timestamp);
+
+  ghostActors.forEach((ghost) => {
+    updateGhostTarget(ghost, timestamp);
+    moveChaseActor(ghost, elapsedSeconds, timestamp);
+  });
+  keepPacmanSafe();
+  updatePacmanPellets(timestamp);
+  updatePacmanPursuitLines();
+  if (pacmanWasCaught()) catchPacman();
+
+  window.requestAnimationFrame(animatePacmanChase);
+}
+
+chaseActors.forEach((actor) => {
+  const spawn = nearestWalkableCell(actor.spawnX * window.innerWidth, actor.spawnY * window.innerHeight);
+  const spawnPosition = gridCellCenter(spawn.column, spawn.row);
+  actor.x = spawnPosition.x;
+  actor.y = spawnPosition.y;
+  actor.targetX = actor.x;
+  actor.targetY = actor.y;
+  actor.waypoint = null;
+  actor.pathUpdateAt = 0;
+  actor.element.style.transform = `translate3d(${actor.x}px, ${actor.y}px, 0)`;
+});
+
+ghostActors.forEach((ghost, index) => {
+  ghost.chaseUntil = performance.now() + 10000 + index * 850;
+  ghost.roamUntil = ghost.chaseUntil + 5000;
+});
+window.requestAnimationFrame(animatePacmanChase);
+
 reveals.forEach((element) => {
   const delay = element.dataset.delay;
   if (delay) element.style.setProperty("--delay", `${delay}ms`);
@@ -217,6 +955,7 @@ const dimensionPageTag = dimensionPage.querySelector(".dimension-page-tag");
 const dimensionPageTitle = dimensionPage.querySelector("#dimension-page-title");
 const dimensionPagePrompt = dimensionPage.querySelector(".dimension-page-prompt");
 const dimensionPageReflection = dimensionPage.querySelector(".dimension-page-reflection");
+const dimensionPageGallery = dimensionPage.querySelector(".dimension-page-gallery");
 const pageTransition = document.querySelector(".page-transition");
 const soundStatus = dimensionPage.querySelector(".sound-status");
 const transitionDuration = 800;
@@ -377,6 +1116,11 @@ function renderDimension(index, revealDuration = 2000, pushHistory = false) {
   dimensionPageReflection.innerHTML = reflection.innerHTML;
   dimensionPageReflection.dataset.placeholder = reflection.dataset.placeholder;
   dimensionPageReflection.setAttribute("aria-label", `${title} reflection`);
+  const galleryPages = ["philosophical", "sociological", "anthropological", "psychological", "physical", "digital"];
+  dimensionPageGallery.hidden = !galleryPages.includes(card.id);
+  dimensionPageGallery.querySelectorAll(".dimension-page-image").forEach((image) => {
+    image.hidden = image.dataset.galleryPage !== card.id;
+  });
   dimensionPage.style.setProperty("--dimension-reveal-duration", `${revealDuration}ms`);
   void dimensionPage.offsetWidth;
   dimensionPage.classList.add("is-revealing");
@@ -693,14 +1437,13 @@ function getBadgeCenterBounds() {
 }
 
 function clampBadgePosition(position) {
-  const bounds = getBadgeCenterBounds();
+  const deltaX = position.x - badgeAnchor.x;
+  const deltaY = position.y - badgeAnchor.y;
+  const distance = Math.hypot(deltaX, deltaY) || 1;
+  const constrainedLength = Math.min(distance, badgeLength);
   return {
-    x: bounds.minX <= bounds.maxX
-      ? clamp(position.x, bounds.minX, bounds.maxX)
-      : (bounds.minX + bounds.maxX) / 2,
-    y: bounds.minY <= bounds.maxY
-      ? clamp(position.y, bounds.minY, bounds.maxY)
-      : (bounds.minY + bounds.maxY) / 2
+    x: badgeAnchor.x + (deltaX / distance) * constrainedLength,
+    y: badgeAnchor.y + (deltaY / distance) * constrainedLength
   };
 }
 
@@ -712,45 +1455,7 @@ function getBadgePositionAtSwing(angle, length = badgeCurrentLength) {
 }
 
 function initializeBadgePhysics() {
-  const artRect = heroArt.getBoundingClientRect();
-  if (!artRect.width || !artRect.height) return;
-
-  portrait.style.setProperty("--badge-x", "0px");
-  portrait.style.setProperty("--badge-y", "0px");
-  portrait.style.setProperty("--badge-angle", "0deg");
-  badgeScrollOffsetY = 0;
-  const portraitStyle = window.getComputedStyle(portrait);
-  badgeBase = {
-    x: Number.parseFloat(portraitStyle.left),
-    y: Number.parseFloat(portraitStyle.top)
-  };
-  badgePosition = { ...badgeBase };
-  badgeLengthVelocity = 0;
-  badgeSwingVelocity = 0;
-  badgeAngle = 0;
-  badgeAngularVelocity = 0;
-
-  const neckRect = lanyardNeck.getBoundingClientRect();
-  badgeAnchor = {
-    x: neckRect.left + neckRect.width / 2 - artRect.left,
-    y: neckRect.bottom - artRect.top - 2
-  };
-  badgeLength = Math.hypot(badgePosition.x - badgeAnchor.x, badgePosition.y - badgeAnchor.y);
-  badgeCurrentLength = badgeLength;
-  badgeSwingAngle = Math.atan2(badgePosition.x - badgeAnchor.x, badgePosition.y - badgeAnchor.y);
-  badgeDragTargetAngle = badgeSwingAngle;
-  badgeDragTargetLength = badgeLength;
-  const ropeRestLength = Math.max(24, badgeLength * 1.04);
-  const segmentLength = ropeRestLength / (ropeSegments - 1);
-  ropePoints = Array.from({ length: ropeSegments }, (_, index) => {
-    const progress = index / (ropeSegments - 1);
-    const x = badgeAnchor.x + (badgePosition.x - badgeAnchor.x) * progress;
-    const y = badgeAnchor.y + (badgePosition.y - badgeAnchor.y) * progress + Math.sin(progress * Math.PI) * 5;
-    return { x, y, previousX: x, previousY: y, segmentLength };
-  });
-  badgePhysicsReady = true;
-  updateBadgeAppearance();
-  drawLanyard();
+  return;
 }
 
 function updateBadgeAppearance() {
@@ -776,49 +1481,28 @@ function updateBadgeScrollFollow() {
 }
 
 function drawLanyard() {
-  if (!ropePoints.length) return;
-  let pathData = `M ${ropePoints[0].x.toFixed(1)} ${ropePoints[0].y.toFixed(1)}`;
+  return;
+}
 
-  for (let index = 1; index < ropePoints.length - 1; index += 1) {
-    const point = ropePoints[index];
-    const nextPoint = ropePoints[index + 1];
-    const midX = (point.x + nextPoint.x) / 2;
-    const midY = (point.y + nextPoint.y) / 2;
-    pathData += ` Q ${point.x.toFixed(1)} ${point.y.toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)}`;
-  }
-  const endPoint = ropePoints[ropePoints.length - 1];
-  pathData += ` L ${endPoint.x.toFixed(1)} ${endPoint.y.toFixed(1)}`;
-  lanyardPaths.forEach((path) => path.setAttribute("d", pathData));
+function syncLanyardEndpoint() {
+  return;
+}
+
+function getCardClipPoint() {
+  const artRect = heroArt.getBoundingClientRect();
+  const clipRect = document.querySelector(".id-card-clip").getBoundingClientRect();
+  return {
+    x: clipRect.left + clipRect.width / 2 - artRect.left,
+    y: clipRect.top + clipRect.height / 2 - artRect.top
+  };
 }
 
 function drawIntroLanyard() {
-  const artRect = heroArt.getBoundingClientRect();
-  const neckRect = lanyardNeck.getBoundingClientRect();
-  const portraitRect = portrait.getBoundingClientRect();
-  const anchor = {
-    x: neckRect.left + neckRect.width / 2 - artRect.left,
-    y: neckRect.bottom - artRect.top - 2
-  };
-  const endpoint = {
-    x: portraitRect.left + portraitRect.width / 2 - artRect.left,
-    y: portraitRect.top - artRect.top
-  };
-  const segmentLength = Math.hypot(endpoint.x - anchor.x, endpoint.y - anchor.y) / (ropeSegments - 1);
-
-  ropePoints = Array.from({ length: ropeSegments }, (_, index) => {
-    const progress = index / (ropeSegments - 1);
-    const x = anchor.x + (endpoint.x - anchor.x) * progress;
-    const y = anchor.y + (endpoint.y - anchor.y) * progress + Math.sin(progress * Math.PI) * Math.min(5, segmentLength);
-    return { x, y };
-  });
-  drawLanyard();
+  return;
 }
 
 function animateIntroLanyard() {
-  introLanyardFrame = 0;
-  if (!portrait.classList.contains("photo-snapped")) return;
-  drawIntroLanyard();
-  introLanyardFrame = window.requestAnimationFrame(animateIntroLanyard);
+  return;
 }
 
 function simulateLanyard(delta) {
@@ -827,136 +1511,29 @@ function simulateLanyard(delta) {
     x: badgePosition.x,
     y: badgePosition.y + badgeScrollOffsetY
   };
-  const ropeRestLength = Math.max(24, Math.hypot(
-    visualPosition.x - badgeAnchor.x,
-    visualPosition.y - badgeAnchor.y
-  ) * 1.04);
-  const segmentLength = ropeRestLength / lastIndex;
-  ropePoints.forEach((point) => {
-    point.segmentLength = segmentLength;
-  });
-  ropePoints[0].x = badgeAnchor.x;
-  ropePoints[0].y = badgeAnchor.y;
-  ropePoints[lastIndex].x = visualPosition.x;
-  ropePoints[lastIndex].y = visualPosition.y;
+  const deltaX = visualPosition.x - badgeAnchor.x;
+  const deltaY = visualPosition.y - badgeAnchor.y;
+  const distance = Math.hypot(deltaX, deltaY) || 1;
+  const bendDirection = Math.sign(deltaX) || 1;
+  const bendAmount = Math.min(18, distance * 0.09);
 
-  for (let index = 1; index < lastIndex; index += 1) {
-    const point = ropePoints[index];
-    const velocityX = (point.x - point.previousX) * Math.pow(0.985, delta);
-    const velocityY = (point.y - point.previousY) * Math.pow(0.985, delta);
+  ropePoints.forEach((point, index) => {
+    const progress = index / lastIndex;
+    point.x = badgeAnchor.x + deltaX * progress;
+    point.y = badgeAnchor.y + deltaY * progress;
+    point.x += Math.sin(progress * Math.PI) * bendDirection * bendAmount;
     point.previousX = point.x;
     point.previousY = point.y;
-    point.x += velocityX;
-    point.y += velocityY + 0.12 * delta * delta;
-  }
-
-  for (let iteration = 0; iteration < 6; iteration += 1) {
-    ropePoints[0].x = badgeAnchor.x;
-    ropePoints[0].y = badgeAnchor.y;
-    ropePoints[lastIndex].x = visualPosition.x;
-    ropePoints[lastIndex].y = visualPosition.y;
-
-    for (let index = 0; index < lastIndex; index += 1) {
-      const start = ropePoints[index];
-      const end = ropePoints[index + 1];
-      const dx = end.x - start.x;
-      const dy = end.y - start.y;
-      const distance = Math.hypot(dx, dy) || 1;
-      const correction = (distance - start.segmentLength) / distance;
-      const correctionX = dx * correction;
-      const correctionY = dy * correction;
-
-      if (index === 0) {
-        end.x -= correctionX;
-        end.y -= correctionY;
-      } else if (index === lastIndex - 1) {
-        start.x += correctionX;
-        start.y += correctionY;
-      } else {
-        start.x += correctionX / 2;
-        start.y += correctionY / 2;
-        end.x -= correctionX / 2;
-        end.y -= correctionY / 2;
-      }
-    }
-  }
+  });
 }
 
 function animateBadge(timestamp) {
   badgeFrame = 0;
-  if (!badgePhysicsReady) return;
-  const delta = previousBadgeFrame ? Math.min((timestamp - previousBadgeFrame) / 16.67, 2) : 1;
-  previousBadgeFrame = timestamp;
-
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const gravity = reducedMotion ? 0 : 0.18 / Math.max(badgeLength, 1);
-  const dragDamping = reducedMotion ? 0.65 : 0.24;
-  if (draggingBadge) {
-    const spring = reducedMotion ? 0.12 : 0.018;
-    badgeSwingVelocity += (
-      (badgeDragTargetAngle - badgeSwingAngle) * spring
-      - badgeSwingVelocity * dragDamping
-      - gravity * Math.sin(badgeSwingAngle)
-    ) * delta;
-    badgeLengthVelocity += (
-      (badgeDragTargetLength - badgeCurrentLength) * (reducedMotion ? 0.16 : 0.035)
-      - badgeLengthVelocity * dragDamping
-    ) * delta;
-  } else if (reducedMotion) {
-    badgeSwingVelocity += -badgeSwingAngle * 0.06 * delta;
-    badgeLengthVelocity += (
-      (badgeLength - badgeCurrentLength) * 0.08
-      - badgeLengthVelocity * dragDamping
-    ) * delta;
-  } else {
-    badgeSwingVelocity += -gravity * Math.sin(badgeSwingAngle) * delta;
-    badgeLengthVelocity += (
-      (badgeLength - badgeCurrentLength) * 0.012
-      - badgeLengthVelocity * dragDamping
-    ) * delta;
-  }
-
-  badgeSwingVelocity *= Math.pow(0.986, delta);
-  badgeSwingAngle += badgeSwingVelocity * delta;
-  badgeLengthVelocity *= Math.pow(0.986, delta);
-  badgeCurrentLength = Math.max(1, badgeCurrentLength + badgeLengthVelocity * delta);
-  badgePosition = getBadgePositionAtSwing(badgeSwingAngle);
-  const boundedPosition = clampBadgePosition(badgePosition);
-  if (boundedPosition.x !== badgePosition.x || boundedPosition.y !== badgePosition.y) {
-    badgePosition = boundedPosition;
-    badgeSwingAngle = Math.atan2(badgePosition.x - badgeAnchor.x, badgePosition.y - badgeAnchor.y);
-    badgeCurrentLength = Math.hypot(badgePosition.x - badgeAnchor.x, badgePosition.y - badgeAnchor.y);
-    badgeSwingVelocity = 0;
-    badgeLengthVelocity = 0;
-  }
-
-  const targetAngle = clamp(-badgeSwingVelocity * 180, -maxBadgeTilt, maxBadgeTilt);
-  badgeAngularVelocity += (targetAngle - badgeAngle) * 0.05 * delta;
-  badgeAngularVelocity *= Math.pow(0.9, delta);
-  badgeAngle = clamp(badgeAngle + badgeAngularVelocity * delta, -maxBadgeTilt, maxBadgeTilt);
-
-  updateBadgeAppearance();
-  simulateLanyard(delta);
-  drawLanyard();
-
-  const ropeMotion = ropePoints.reduce((motion, point) => {
-    return motion + Math.abs(point.x - point.previousX) + Math.abs(point.y - point.previousY);
-  }, 0);
-  const isMoving = draggingBadge
-    || Math.abs(badgeSwingVelocity) > 0.00025
-    || Math.abs(badgeLengthVelocity) > 0.025
-    || Math.abs(badgeSwingAngle) > 0.001
-    || Math.abs(badgeCurrentLength - badgeLength) > 0.25
-    || Math.abs(badgeAngularVelocity) > 0.05
-    || ropeMotion > 0.5;
-
-  if (isMoving) badgeFrame = window.requestAnimationFrame(animateBadge);
-  else previousBadgeFrame = 0;
+  return;
 }
 
 function wakeBadge() {
-  if (!badgePhysicsReady) initializeBadgePhysics();
-  if (!badgeFrame && badgePhysicsReady) badgeFrame = window.requestAnimationFrame(animateBadge);
+  return;
 }
 
 function finishBadgeDrag(event) {
@@ -973,92 +1550,13 @@ function finishPortraitIntro(event) {
   if (event.target !== portrait) return;
   document.body.classList.remove("cyber-intro");
   portrait.classList.remove("photo-snapped");
-  if (!draggingBadge) {
-    initializeBadgePhysics();
-    updateBadgeScrollFollow();
-  }
   portrait.removeEventListener("animationend", finishPortraitIntro);
 }
 portrait.addEventListener("animationend", finishPortraitIntro);
 
-portrait.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 && event.pointerType === "mouse") return;
-  wakeBadge();
-  if (badgeScrollOffsetY) {
-    badgePosition.y += badgeScrollOffsetY;
-    badgeCurrentLength = Math.hypot(
-      badgePosition.x - badgeAnchor.x,
-      badgePosition.y - badgeAnchor.y
-    );
-    badgeSwingAngle = Math.atan2(
-      badgePosition.x - badgeAnchor.x,
-      badgePosition.y - badgeAnchor.y
-    );
-    badgeScrollOffsetY = 0;
-    updateBadgeAppearance();
-  }
-  event.preventDefault();
-  draggingBadge = true;
-  badgePointerId = event.pointerId;
-  portrait.classList.add("is-dragging");
-  portrait.setPointerCapture(event.pointerId);
+portrait.setAttribute("aria-label", "Student ID card");
 
-  const artRect = heroArt.getBoundingClientRect();
-  const pointerX = event.clientX - artRect.left;
-  const pointerY = event.clientY - artRect.top;
-  badgePointerOffset = { x: badgePosition.x - pointerX, y: badgePosition.y - pointerY };
-  badgeDragTargetAngle = badgeSwingAngle;
-  badgeDragTargetLength = badgeCurrentLength;
-  badgeSwingVelocity = 0;
-  wakeBadge();
-});
-
-portrait.addEventListener("pointermove", (event) => {
-  if (!draggingBadge || event.pointerId !== badgePointerId) return;
-  const artRect = heroArt.getBoundingClientRect();
-  const pointerX = event.clientX - artRect.left;
-  const pointerY = event.clientY - artRect.top;
-  const targetPosition = {
-    x: pointerX + badgePointerOffset.x,
-    y: pointerY + badgePointerOffset.y
-  };
-  const boundedTarget = clampBadgePosition(targetPosition);
-  badgeDragTargetAngle = Math.atan2(
-    boundedTarget.x - badgeAnchor.x,
-    boundedTarget.y - badgeAnchor.y
-  );
-  badgeDragTargetLength = Math.hypot(
-    boundedTarget.x - badgeAnchor.x,
-    boundedTarget.y - badgeAnchor.y
-  );
-  wakeBadge();
-});
-
-portrait.addEventListener("pointerup", finishBadgeDrag);
-portrait.addEventListener("pointercancel", finishBadgeDrag);
-portrait.addEventListener("lostpointercapture", finishBadgeDrag);
-portrait.addEventListener("keydown", (event) => {
-  const movements = {
-    ArrowLeft: [-18, 0],
-    ArrowRight: [18, 0],
-    ArrowUp: [0, -18],
-    ArrowDown: [0, 18]
-  };
-  const movement = movements[event.key];
-  if (!movement) return;
-  event.preventDefault();
-  wakeBadge();
-  const direction = movement[0] || -movement[1];
-  badgeSwingVelocity += direction * 0.012;
-  wakeBadge();
-});
-
-window.addEventListener("resize", () => {
-  if (!badgePhysicsReady || draggingBadge) return;
-  initializeBadgePhysics();
-  updateBadgeScrollFollow();
-});
-window.addEventListener("scroll", updateBadgeScrollFollow, { passive: true });
+window.addEventListener("resize", () => {});
 
 function syncDimensionRoute() {
   const route = window.location.hash.match(/^#dimension\/([a-z0-9-]+)$/i);
